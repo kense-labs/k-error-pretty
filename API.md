@@ -3,8 +3,11 @@
 建议导入名为 `error_pretty`。以下为讨论用伪签名，未承诺 K ABI。
 
 ```text
-render_lines(input, options) -> Result
-pretty_diagnostic(error) -> Diagnostic
+render_lines(frames, at, limit, out) -> i64
+render_frame(frame, out) -> bool
+escaped_len(text) -> i64
+chain_len(frames, at) -> i64
+pretty_diagnostic(rc) -> const u8[:]
 ```
 
 | 契约 | 含义 |

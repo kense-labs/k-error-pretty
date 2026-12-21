@@ -7,5 +7,8 @@ fn main() {
     assert(error_pretty::pretty_diagnostic(error_pretty::render_lines(a[..], 0, expected.len, out)) == "output limit" && out[..] == expected);
     a[2].cause = 2; assert(error_pretty::render_lines(a[..], 2, 500, out) == 2 && a[0].message[..] == "读\n\x1b");
     a[2].cause = 1; var b = str(""); assert(error_pretty::render_lines(a[..], 2, 500, b) == 0 && b[..] == out[..]);
+    assert(error_pretty::chain_len(a[..], 2) == 3 && error_pretty::escaped_len("a\n\\") == 7);
+    var single: u8[>..] = [];
+    assert(error_pretty::render_frame(a[1], single) && single[..] == "[6] parse @ a.k:7:2");
     print("E2E OK");
 }

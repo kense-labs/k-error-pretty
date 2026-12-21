@@ -23,19 +23,57 @@ inline fn literal(s: const u8[:], out: u8[>..]&) {
         else if c == 92 { out.append("\\\\"); } else { out.push(c); }
     }
 }
+inline fn escaped_len(s: const u8[:]) -> i64 {
+    var n: i64 = 0;
+    for c in s {
+        if c < 32 || c == 127 { n += 4; }
+        else if c == 92 { n += 2; }
+        else { n += 1; }
+    }
+    return n;
+}
+inline fn chain_len(frames: const Frame[:], at: i64) -> i64 {
+    var pos = at; if pos < 0 || pos >= frames.len { return 0; }
+    var d: i64 = 1;
+    while frames[pos].cause != -1 {
+        let next = frames[pos].cause;
+        if next < 0 || next >= pos { return 0; }
+        pos = next;
+        d += 1;
+    }
+    return d;
+}
+inline fn render_frame(f: Frame&, out: u8[>..]&) -> bool {
+    if f.code == 0 || f.message.len == 0 { return false; }
+    format(out, "[", f.code, "] ");
+    literal(f.message[..], out);
+    if f.file.len > 0 || f.line > 0 {
+        out.append(" @ ");
+        if f.file.len == 0 { out.push(63); } else { literal(f.file[..], out); }
+        if f.line > 0 { format(out, ":", f.line); if f.column > 0 { format(out, ":", f.column); } }
+    }
+    return true;
+}
 // One physical line per frame. The byte budget includes existing output.
 inline fn render_lines(frames: const Frame[:], at: i64, limit: i64, out: u8[>..]&) -> i64 {
     let rc = validate(frames); if rc != 0 { return rc; } if root_index(frames, at) < 0 { return 3; }
     if out.len > limit { return 4; }
-    var bytes = str(""); var index = at;
+    let saved = out.len;
+    var index = at;
     while index >= 0 && index < frames.len {
-        let f = frames[index]; if index != at { bytes.append("caused by "); }
-        format(bytes, "[", f.code, "] "); literal(f.message[..], bytes);
+        let f = frames[index];
+        if index != at { out.append("caused by "); }
+        format(out, "[", f.code, "] "); literal(f.message[..], out);
         if f.file.len > 0 || f.line > 0 {
-            bytes.append(" @ "); if f.file.len == 0 { bytes.push(63); } else { literal(f.file[..], bytes); }
-            if f.line > 0 { format(bytes, ":", f.line); if f.column > 0 { format(bytes, ":", f.column); } }
+            out.append(" @ "); if f.file.len == 0 { out.push(63); } else { literal(f.file[..], out); }
+            if f.line > 0 { format(out, ":", f.line); if f.column > 0 { format(out, ":", f.column); } }
         }
-        bytes.push(10); if bytes.len > limit - out.len { return 4; } index = f.cause;
+        out.push(10);
+        if out.len > limit {
+            while out.len > saved { out.pop(); }
+            return 4;
+        }
+        index = f.cause;
     }
-    out.append(bytes); return 0;
+    return 0;
 }
